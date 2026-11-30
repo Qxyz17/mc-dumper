@@ -1,4 +1,3 @@
-output/*.bin
+build/
 output/*.dmp
-__pycache__/
-*.pyc
+output/run.log

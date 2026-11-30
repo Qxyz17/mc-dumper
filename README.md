@@ -1,79 +1,93 @@
 # mc-dumper
 
-cs2-dumper-style data extractor for **Minecraft.Windows.exe** (Minecraft Bedrock, UWP).
+cs2-dumper-style **live** data extractor for Minecraft.Windows.exe (Bedrock).
 
-It reads the live game process (admin required — the game runs as an
-AppContainer/UWP process) or falls back to the on-disk EXE, then extracts:
+Pure **C++17**, Win32 only — no Python, no image dumps: it attaches to the running
+process and writes the offsets/classes to disk.
+
+Extracts:
 
 - module base / size and the full loaded-module table
 - MSVC RTTI type descriptors → class names
 - CompleteObjectLocators → vtable addresses (VA + RVA)
 - C++ class hierarchy (depth + parent)
-- optional: per-vtable function-pointer RVAs and a full memory dump (`--full-dump`)
+- per-vtable function-pointer RVAs
+- optional: a full memory dump (`--full-dump`)
 
-## Output layout (cs2-dumper style)
+## Build
 
-```
-output/
-  offsets.json                     module base/size, module table, version, counts
-  classes.json                     classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
-  classes.hpp                      C++ constants
-  fullDump.json                    merged metadata + classes
-  run.log                          tool log
-  Minecraft.Windows.exe.image.bin  loaded-image dump (generated locally, not committed)
+Visual Studio 2022 (MSVC) + CMake:
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+# binary: build\Release\mc-dumper.exe
+# tests : ctest --test-dir build -C Release --output-on-failure
 ```
 
 ## Usage
 
 ```powershell
-# elevated: read the live process, write ./output
-.\run_mcdumper.ps1
+# auto-detect Minecraft.Windows.exe, write .\output
+mc-dumper.exe
 
-# re-analyse a saved image offline (no elevation needed)
-python mcdumper.py --out output --image output\Minecraft.Windows.exe.image.bin --base 0x7FF6A2390000 --vtable-entries
+# explicit output directory
+mc-dumper.exe --out D:\dumps\mc
 
-# optional full memory dump (2-4 GB)
-python mcdumper.py --out output --full-dump
+# other process name (e.g. a launcher build) or explicit pid
+mc-dumper.exe --exe Minecraft.exe --pid 1234
+
+# also write fullDump.dmp (2-4 GB)
+mc-dumper.exe --full-dump
 ```
 
-Requires Windows x64 and Python 3.8+. `numpy` is optional (used to speed up the scan).
+The exe carries a `requireAdministrator` manifest (UAC prompt on launch): the
+game runs as an AppContainer/UWP process, so reading its memory needs admin.
 
-How it works, briefly: the tool maps the module image in RVA space, scans for MSVC
-`TypeDescriptor` records (`.?AV...@@` names preceded by the `type_info` vtable
-pointer), then walks `CompleteObjectLocator` → `ClassHierarchyDescriptor` →
-`BaseClassArray` → `BaseClassDescriptor` chains and validates each vtable by its
-`vtable[-1]` back-reference and its first function pointer landing in an
-executable section.
+## Output layout (cs2-dumper style)
+
+```
+output/
+  offsets.json     module base/size, module table, version, counts
+  classes.json     classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
+  classes.hpp      C++ constants
+  fullDump.json    merged metadata + classes
+  fullDump.dmp     optional full memory dump (--full-dump)
+  run.log          tool log
+```
+
+## How it works
+
+1. `OpenProcess` + `ReadProcessMemory` map the module image in RVA space.
+2. Type descriptors are found as `".?AV...@@"` strings whose 16-byte header holds
+   the `type_info` vtable pointer (inside the image) and a zero `spare` field.
+3. Each vtable is validated through `vtable[-1]` → `CompleteObjectLocator` →
+   `ClassHierarchyDescriptor` → `BaseClassArray` → `BaseClassDescriptor`
+   (`pTD` of entry 0 must match the COL's `pTD`), and its first function pointer
+   must land inside an executable section.
 
 ## Dump included in this repo
 
-Game version: **1.26.5203.0** (Microsoft.MinecraftUWP)
+NetEase Minecraft for Windows **1.21.130.0**
+(module: `D:\MCLDownload\MinecraftBENeteasePath\x64_mc\Minecraft.Windows.exe`)
 
 | item | value |
 |---|---|
-| RTTI type descriptors | 48,195 |
-| classes / vtables | 37,061 |
-| vtable function entries | 313,061 |
-| module base for this dump | `0x7FF6A2390000` |
-| loaded image size | 227,536,896 bytes |
+| RTTI type descriptors | 4,697 |
+| classes / vtables | 4,872 |
+| vtable function entries | 150,682 |
+| module base for this dump | `0x7FF798430000` |
+| loaded modules | 132 |
+
+Note: the NetEase build keeps RTTI for only a subset of the engine (mostly the
+UI / screen-control layer); the international Windows build exposes far more
+type descriptors.
 
 Base addresses and RVAs change with every game update; re-run the tool after
 updating the game.
 
-## Why `Minecraft.Windows.exe.image.bin` is not in the repo
-
-The 217 MB loaded-image dump is generated locally by the tool and is **not**
-committed:
-
-- it exceeds GitHub's 100 MB per-file limit, and
-- it is a memory image of a commercial game binary, which is not appropriate
-  to redistribute publicly.
-
-The JSON outputs do not require it — they only record RVAs, class names and
-vtable addresses.
-
 ## Scope
 
 Memory-reading tool intended for reverse engineering on your own machine
-(debugging, modding, RE study). Not affiliated with Mojang or Microsoft.
+(debugging, modding, RE study). Not affiliated with Mojang, Microsoft or NetEase.
 Use it only on games you own.

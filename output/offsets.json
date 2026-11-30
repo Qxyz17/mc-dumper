@@ -1,0 +1,708 @@
+{
+  "module": {
+    "name": "Minecraft.Windows.exe",
+    "base": 140697260326912,
+    "size": 227536896,
+    "runtimeBase": true
+  },
+  "version": "1.26.5203.0",
+  "source": "image",
+  "process": null,
+  "modules": [
+    {
+      "name": "Minecraft.Windows.exe",
+      "base": 140697260326912,
+      "size": 227536896
+    },
+    {
+      "name": "ntdll.dll",
+      "base": 140720890511360,
+      "size": 2187264
+    },
+    {
+      "name": "KERNEL32.DLL",
+      "base": 140720869539840,
+      "size": 802816
+    },
+    {
+      "name": "KERNELBASE.dll",
+      "base": 140720850141184,
+      "size": 3829760
+    },
+    {
+      "name": "apphelp.dll",
+      "base": 140720760160256,
+      "size": 618496
+    },
+    {
+      "name": "ucrtbase.dll",
+      "base": 140720848306176,
+      "size": 1118208
+    },
+    {
+      "name": "CRYPT32.dll",
+      "base": 140720845619200,
+      "size": 1470464
+    },
+    {
+      "name": "WLDAP32.dll",
+      "base": 140720860430336,
+      "size": 397312
+    },
+    {
+      "name": "shcore.dll",
+      "base": 140720889200640,
+      "size": 995328
+    },
+    {
+      "name": "msvcp_win.dll",
+      "base": 140720849485824,
+      "size": 630784
+    },
+    {
+      "name": "WS2_32.dll",
+      "base": 140720861544448,
+      "size": 462848
+    },
+    {
+      "name": "RPCRT4.dll",
+      "base": 140720857874432,
+      "size": 1134592
+    },
+    {
+      "name": "user32.dll",
+      "base": 140720862265344,
+      "size": 1761280
+    },
+    {
+      "name": "win32u.dll",
+      "base": 140720848109568,
+      "size": 155648
+    },
+    {
+      "name": "GDI32.dll",
+      "base": 140720862068736,
+      "size": 167936
+    },
+    {
+      "name": "gdi32full.dll",
+      "base": 140720843456512,
+      "size": 1150976
+    },
+    {
+      "name": "IMM32.dll",
+      "base": 140720860102656,
+      "size": 200704
+    },
+    {
+      "name": "ADVAPI32.dll",
+      "base": 140720881336320,
+      "size": 729088
+    },
+    {
+      "name": "msvcrt.dll",
+      "base": 140720885923840,
+      "size": 684032
+    },
+    {
+      "name": "sechost.dll",
+      "base": 140720854532096,
+      "size": 688128
+    },
+    {
+      "name": "bcrypt.dll",
+      "base": 140720847126528,
+      "size": 163840
+    },
+    {
+      "name": "SHELL32.dll",
+      "base": 140720870719488,
+      "size": 8765440
+    },
+    {
+      "name": "ole32.dll",
+      "base": 140720879566848,
+      "size": 1724416
+    },
+    {
+      "name": "combase.dll",
+      "base": 140720882122752,
+      "size": 3702784
+    },
+    {
+      "name": "COMDLG32.dll",
+      "base": 140720859054080,
+      "size": 1019904
+    },
+    {
+      "name": "SHLWAPI.dll",
+      "base": 140720868753408,
+      "size": 385024
+    },
+    {
+      "name": "VCRUNTIME140.dll",
+      "base": 140720497688576,
+      "size": 122880
+    },
+    {
+      "name": "XINPUT1_4.dll",
+      "base": 140720426123264,
+      "size": 69632
+    },
+    {
+      "name": "IPHLPAPI.DLL",
+      "base": 140720821370880,
+      "size": 184320
+    },
+    {
+      "name": "cohtml_icuuc.dll",
+      "base": 140720486678528,
+      "size": 1708032
+    },
+    {
+      "name": "cohtml.WindowsDesktop.dll",
+      "base": 140719263514624,
+      "size": 7712768
+    },
+    {
+      "name": "fmod64.dll",
+      "base": 140720148774912,
+      "size": 2015232
+    },
+    {
+      "name": "OPENGL32.dll",
+      "base": 140720437133312,
+      "size": 1048576
+    },
+    {
+      "name": "libenvsdk.dll",
+      "base": 140719164424192,
+      "size": 24178688
+    },
+    {
+      "name": "PhysX_64.dll",
+      "base": 140719958589440,
+      "size": 2117632
+    },
+    {
+      "name": "PhysXFoundation_64.dll",
+      "base": 140720497557504,
+      "size": 90112
+    },
+    {
+      "name": "CrashHunter_PC3.dll",
+      "base": 140719140962304,
+      "size": 3416064
+    },
+    {
+      "name": "WINHTTP.dll",
+      "base": 140720708255744,
+      "size": 1269760
+    },
+    {
+      "name": "COMCTL32.dll",
+      "base": 140720318382080,
+      "size": 733184
+    },
+    {
+      "name": "VCRUNTIME140_1.dll",
+      "base": 140720776347648,
+      "size": 49152
+    },
+    {
+      "name": "MSVCP140.dll",
+      "base": 140720486088704,
+      "size": 577536
+    },
+    {
+      "name": "gdiplus.dll",
+      "base": 140720463609856,
+      "size": 1810432
+    },
+    {
+      "name": "cryptsp.dll",
+      "base": 140720835723264,
+      "size": 110592
+    },
+    {
+      "name": "cfgmgr32.dll",
+      "base": 140720840245248,
+      "size": 319488
+    },
+    {
+      "name": "DEVOBJ.dll",
+      "base": 140720840048640,
+      "size": 180224
+    },
+    {
+      "name": "GLU32.dll",
+      "base": 140720431497216,
+      "size": 184320
+    },
+    {
+      "name": "v8_libplatform.dll",
+      "base": 140720485826560,
+      "size": 208896
+    },
+    {
+      "name": "v8_libbase.dll",
+      "base": 140720457711616,
+      "size": 319488
+    },
+    {
+      "name": "v8.dll",
+      "base": 140719116976128,
+      "size": 23949312
+    },
+    {
+      "name": "RenoirCore.WindowsDesktop.dll",
+      "base": 140719763161088,
+      "size": 2121728
+    },
+    {
+      "name": "WINMM.dll",
+      "base": 140720710746112,
+      "size": 212992
+    },
+    {
+      "name": "MSACM32.dll",
+      "base": 140720142352384,
+      "size": 122880
+    },
+    {
+      "name": "dbghelp.dll",
+      "base": 140720801513472,
+      "size": 2306048
+    },
+    {
+      "name": "OLEAUT32.dll",
+      "base": 140720856956928,
+      "size": 880640
+    },
+    {
+      "name": "VERSION.dll",
+      "base": 140720711663616,
+      "size": 40960
+    },
+    {
+      "name": "dxcore.dll",
+      "base": 140720789782528,
+      "size": 233472
+    },
+    {
+      "name": "dbgcore.DLL",
+      "base": 140720153821184,
+      "size": 204800
+    },
+    {
+      "name": "v8_zlib.dll",
+      "base": 140720478027776,
+      "size": 167936
+    },
+    {
+      "name": "NSI.dll",
+      "base": 140720879501312,
+      "size": 36864
+    },
+    {
+      "name": "dhcpcsvc.DLL",
+      "base": 140720705568768,
+      "size": 126976
+    },
+    {
+      "name": "inputhost.dll",
+      "base": 140720646193152,
+      "size": 2138112
+    },
+    {
+      "name": "CoreMessaging.dll",
+      "base": 140720753672192,
+      "size": 1261568
+    },
+    {
+      "name": "bcryptPrimitives.dll",
+      "base": 140720845094912,
+      "size": 495616
+    },
+    {
+      "name": "CRYPTBASE.DLL",
+      "base": 140720835592192,
+      "size": 49152
+    },
+    {
+      "name": "ntmarta.dll",
+      "base": 140720827793408,
+      "size": 212992
+    },
+    {
+      "name": "SETUPAPI.DLL",
+      "base": 140720864034816,
+      "size": 4669440
+    },
+    {
+      "name": "windows.storage.dll",
+      "base": 140720808984576,
+      "size": 9408512
+    },
+    {
+      "name": "wintypes.dll",
+      "base": 140720807673856,
+      "size": 1302528
+    },
+    {
+      "name": "profapi.dll",
+      "base": 140720842604544,
+      "size": 135168
+    },
+    {
+      "name": "kernel.appcore.dll",
+      "base": 140720827662336,
+      "size": 98304
+    },
+    {
+      "name": "uxtheme.dll",
+      "base": 140720771301376,
+      "size": 700416
+    },
+    {
+      "name": "clbcatq.dll",
+      "base": 140720888479744,
+      "size": 720896
+    },
+    {
+      "name": "propsys.dll",
+      "base": 140720778903552,
+      "size": 1052672
+    },
+    {
+      "name": "secur32.dll",
+      "base": 140720825434112,
+      "size": 49152
+    },
+    {
+      "name": "SSPICLI.DLL",
+      "base": 140720830152704,
+      "size": 311296
+    },
+    {
+      "name": "psapi.dll",
+      "base": 140720885858304,
+      "size": 32768
+    },
+    {
+      "name": "mswsock.dll",
+      "base": 140720832249856,
+      "size": 430080
+    },
+    {
+      "name": "DNSAPI.dll",
+      "base": 140720821567488,
+      "size": 1019904
+    },
+    {
+      "name": "rasadhlp.dll",
+      "base": 140720617029632,
+      "size": 40960
+    },
+    {
+      "name": "MSCTF.dll",
+      "base": 140720855384064,
+      "size": 1388544
+    },
+    {
+      "name": "fwpuclnt.dll",
+      "base": 140720686563328,
+      "size": 536576
+    },
+    {
+      "name": "rsaenh.dll",
+      "base": 140720827006976,
+      "size": 217088
+    },
+    {
+      "name": "Normaliz.dll",
+      "base": 140720861478912,
+      "size": 32768
+    },
+    {
+      "name": "directxdatabasehelper.dll",
+      "base": 140720686235648,
+      "size": 303104
+    },
+    {
+      "name": "nvoglv64.dll",
+      "base": 140717928611840,
+      "size": 43343872
+    },
+    {
+      "name": "WTSAPI32.dll",
+      "base": 140720825303040,
+      "size": 81920
+    },
+    {
+      "name": "msasn1.dll",
+      "base": 140720836050944,
+      "size": 73728
+    },
+    {
+      "name": "cryptnet.dll",
+      "base": 140720695345152,
+      "size": 204800
+    },
+    {
+      "name": "wldp.dll",
+      "base": 140720834871296,
+      "size": 294912
+    },
+    {
+      "name": "drvstore.dll",
+      "base": 140720692723712,
+      "size": 1409024
+    },
+    {
+      "name": "WINTRUST.dll",
+      "base": 140720844636160,
+      "size": 438272
+    },
+    {
+      "name": "imagehlp.dll",
+      "base": 140720855252992,
+      "size": 126976
+    },
+    {
+      "name": "nvgpucomp64.dll",
+      "base": 140718064533504,
+      "size": 64569344
+    },
+    {
+      "name": "nvspcap64.dll",
+      "base": 140719530901504,
+      "size": 1339392
+    },
+    {
+      "name": "dwmapi.dll",
+      "base": 140720772874240,
+      "size": 176128
+    },
+    {
+      "name": "powrprof.dll",
+      "base": 140720824975360,
+      "size": 315392
+    },
+    {
+      "name": "UMPDC.dll",
+      "base": 140720824844288,
+      "size": 77824
+    },
+    {
+      "name": "WINSTA.dll",
+      "base": 140720820846592,
+      "size": 417792
+    },
+    {
+      "name": "textinputframework.dll",
+      "base": 140720676601856,
+      "size": 1351680
+    },
+    {
+      "name": "Oleacc.dll",
+      "base": 140720419241984,
+      "size": 430080
+    },
+    {
+      "name": "dhcpcsvc6.DLL",
+      "base": 140720711532544,
+      "size": 102400
+    },
+    {
+      "name": "napinsp.dll",
+      "base": 140720176300032,
+      "size": 94208
+    },
+    {
+      "name": "pnrpnsp.dll",
+      "base": 140719863169024,
+      "size": 110592
+    },
+    {
+      "name": "winrnr.dll",
+      "base": 140719861268480,
+      "size": 69632
+    },
+    {
+      "name": "wshbth.dll",
+      "base": 140720630071296,
+      "size": 86016
+    },
+    {
+      "name": "nlansp_c.dll",
+      "base": 140719841214464,
+      "size": 135168
+    },
+    {
+      "name": "MediaDecoders.WindowsDesktop.dll",
+      "base": 140719964880896,
+      "size": 1003520
+    },
+    {
+      "name": "dxgi.dll",
+      "base": 140720806363136,
+      "size": 1015808
+    },
+    {
+      "name": "d3d11.dll",
+      "base": 140720803872768,
+      "size": 2453504
+    },
+    {
+      "name": "nvldumdx.dll",
+      "base": 140720150806528,
+      "size": 806912
+    },
+    {
+      "name": "NvMessageBus.dll",
+      "base": 140720471277568,
+      "size": 3551232
+    },
+    {
+      "name": "NvMemMapStoragex.dll",
+      "base": 140720147398656,
+      "size": 909312
+    },
+    {
+      "name": "nvwgf2umx.dll",
+      "base": 140717971996672,
+      "size": 92491776
+    },
+    {
+      "name": "nvppex.dll",
+      "base": 140719076343808,
+      "size": 1798144
+    },
+    {
+      "name": "nvapi64.dll",
+      "base": 140720512565248,
+      "size": 5791744
+    },
+    {
+      "name": "igd10iumd64.dll",
+      "base": 140720638459904,
+      "size": 675840
+    },
+    {
+      "name": "igd10um64gen11.DLL",
+      "base": 140720630661120,
+      "size": 7417856
+    },
+    {
+      "name": "ncrypt.dll",
+      "base": 140720836902912,
+      "size": 188416
+    },
+    {
+      "name": "NTASN1.dll",
+      "base": 140720836640768,
+      "size": 225280
+    },
+    {
+      "name": "igdgmm64.dll",
+      "base": 140720625811456,
+      "size": 4231168
+    },
+    {
+      "name": "igc64.dll",
+      "base": 140720557064192,
+      "size": 58277888
+    },
+    {
+      "name": "dcomp.dll",
+      "base": 140720745021440,
+      "size": 2445312
+    },
+    {
+      "name": "MMDevApi.dll",
+      "base": 140720694165504,
+      "size": 643072
+    },
+    {
+      "name": "winmmbase.dll",
+      "base": 140720688529408,
+      "size": 167936
+    },
+    {
+      "name": "wdmaud.drv",
+      "base": 140720142745600,
+      "size": 286720
+    },
+    {
+      "name": "ksuser.dll",
+      "base": 140720756883456,
+      "size": 36864
+    },
+    {
+      "name": "AVRT.dll",
+      "base": 140720807477248,
+      "size": 45056
+    },
+    {
+      "name": "AUDIOSES.DLL",
+      "base": 140720533012480,
+      "size": 2015232
+    },
+    {
+      "name": "msacm32.drv",
+      "base": 140720713236480,
+      "size": 57344
+    },
+    {
+      "name": "midimap.dll",
+      "base": 140720700915712,
+      "size": 45056
+    },
+    {
+      "name": "resourcepolicyclient.dll",
+      "base": 140720787095552,
+      "size": 86016
+    },
+    {
+      "name": "DPAPI.DLL",
+      "base": 140720840704000,
+      "size": 40960
+    },
+    {
+      "name": "webio.dll",
+      "base": 140719900393472,
+      "size": 745472
+    },
+    {
+      "name": "WINNSI.DLL",
+      "base": 140720783032320,
+      "size": 53248
+    },
+    {
+      "name": "schannel.DLL",
+      "base": 140720825958400,
+      "size": 679936
+    },
+    {
+      "name": "ncryptsslp.dll",
+      "base": 140719907733504,
+      "size": 159744
+    },
+    {
+      "name": "websocket.dll",
+      "base": 140720495460352,
+      "size": 69632
+    },
+    {
+      "name": "CoreUIComponents.dll",
+      "base": 140720701374464,
+      "size": 3588096
+    }
+  ],
+  "counts": {
+    "typeDescriptors": 48195,
+    "classes": 37061
+  },
+  "outputs": {}
+}

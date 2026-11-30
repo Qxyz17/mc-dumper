@@ -1,0 +1,4 @@
+output/*.bin
+output/*.dmp
+__pycache__/
+*.pyc

@@ -1,18 +1,23 @@
 # mc-dumper
 
-cs2-dumper-style **live** data extractor for Minecraft.Windows.exe (Bedrock).
+cs2-dumper-style data extractor for Minecraft.Windows.exe (Bedrock).
 
-Pure **C++17**, Win32 only — no Python, no image dumps: it attaches to the running
-process and writes the offsets/classes to disk.
+Pure **C++17**, Win32 only — no Python. Three modes:
 
-Extracts:
+1. **Live capture** (default): attaches to the running process and writes the
+   offsets/classes **and** a full in-memory image dump
+   `output\Minecraft.Windows.exe.image.bin` (RVA-space module image, 200+ MB).
+2. **Image replay**: `--image <file> --base <addr>` parses a previously captured
+   `image.bin` offline (no game running, no elevation needed for the parsing itself).
+3. **Optional full memory dump**: `--full-dump` writes a MiniDump `fullDump.dmp`.
+
+Extracted data:
 
 - module base / size and the full loaded-module table
 - MSVC RTTI type descriptors → class names
 - CompleteObjectLocators → vtable addresses (VA + RVA)
 - C++ class hierarchy (depth + parent)
 - per-vtable function-pointer RVAs
-- optional: a full memory dump (`--full-dump`)
 
 ## Build
 
@@ -28,37 +33,46 @@ cmake --build build --config Release
 ## Usage
 
 ```powershell
-# auto-detect Minecraft.Windows.exe, write .\output
+# live capture -> output\*.json + output\Minecraft.Windows.exe.image.bin
 mc-dumper.exe
 
-# explicit output directory
-mc-dumper.exe --out D:\dumps\mc
+# live capture without the big image file
+mc-dumper.exe --no-image
 
-# other process name (e.g. a launcher build) or explicit pid
-mc-dumper.exe --exe Minecraft.exe --pid 1234
+# replay a captured image offline
+mc-dumper.exe --image output\Minecraft.Windows.exe.image.bin --base 0x7FF798430000 --version 1.21.130.0
 
-# also write fullDump.dmp (2-4 GB)
-mc-dumper.exe --full-dump
+# other process name / explicit pid, optional full MiniDump
+mc-dumper.exe --exe Minecraft.exe --pid 1234 --full-dump
 ```
 
 The exe carries a `requireAdministrator` manifest (UAC prompt on launch): the
 game runs as an AppContainer/UWP process, so reading its memory needs admin.
 
-## Output layout (cs2-dumper style)
+## Output layout
 
 ```
 output/
-  offsets.json     module base/size, module table, version, counts
-  classes.json     classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
-  classes.hpp      C++ constants
-  fullDump.json    merged metadata + classes
-  fullDump.dmp     optional full memory dump (--full-dump)
-  run.log          tool log
+  offsets.json                      module base/size, module table, version, counts
+  classes.json                      classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
+  classes.hpp                       C++ constants
+  fullDump.json                     merged metadata + classes
+  Minecraft.Windows.exe.image.bin   full RVA-space module image (live mode; not committed)
+  fullDump.dmp                      optional MiniDump (--full-dump)
+  run.log                           tool log
 ```
+
+`Minecraft.Windows.exe.image.bin` is a byte-for-byte copy of the loaded module
+image (headers + all sections, runtime relocations applied). Replaying it with
+`--image <file> --base <runtime base>` reproduces `classes.json` / `fullDump.json`
+exactly; only the header comment in `classes.hpp` differs (`source: image`).
+The image exceeds GitHub's 100 MB file limit and is a copy of the game binary,
+so it is git-ignored and stays local.
 
 ## How it works
 
-1. `OpenProcess` + `ReadProcessMemory` map the module image in RVA space.
+1. `OpenProcess` + `ReadProcessMemory` map the module image in RVA space (or read
+   it back from `image.bin` in replay mode).
 2. Type descriptors are found as `".?AV...@@"` strings whose 16-byte header holds
    the `type_info` vtable pointer (inside the image) and a zero `spare` field.
 3. Each vtable is validated through `vtable[-1]` → `CompleteObjectLocator` →

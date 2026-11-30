@@ -143,5 +143,5 @@
     {"name": "ncryptsslp.dll", "base": 140705687339008, "size": 159744}
   ],
   "counts": {"typeDescriptors": 4697, "classes": 4872},
-  "outputs": {}
+  "outputs": {"image": "D:\\UserData\\Documents\\deepseek-harness\\default-workspace\\mc-dumper\\output\\Minecraft.Windows.exe.image.bin"}
 }

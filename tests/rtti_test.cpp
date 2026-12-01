@@ -1,10 +1,11 @@
-// Synthetic-image test for the RTTI scanner (no game / no process needed).
+// Synthetic-image test for the RTTI / global-ref / vtable scanners (no game needed).
 #include "rtti.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #define CHECK(x)                                                    \
@@ -30,7 +31,8 @@ static void PutStr(std::vector<uint8_t>& b, size_t off, const char* s) {
 
 // Layout (RVA):
 //   0x1000..0x1200  .text (executable)         -> function bodies
-//   0x1200..0x8000  .rdata                     -> vftables / RTTI
+//   0x1200..0x8000  .rdata                     -> vftables / RTTI / globals
+//   0x1010  mov rcx, [rip+0x3FE9]              -> global at 0x5000
 //   0x3000  vtable child        [-1] -> COL 0x4000
 //   0x3200  vtable parent       [-1] -> COL 0x4100
 //   0x4000  COL child   pTD 0x6000, pCHD 0x4200, self 0x4000
@@ -44,6 +46,7 @@ static void PutStr(std::vector<uint8_t>& b, size_t off, const char* s) {
 //   0x4800  BCD parent  pTD 0x6100
 //   0x6000  TD child    vfptr | 0 | ".?AVTestChild@@"
 //   0x6100  TD parent   vfptr | 0 | ".?AVTestParent@@"
+//   0x7000  unnamed vtable: two code pointers (0x1000, 0x1020)
 static std::vector<uint8_t> MakeSyntheticImage(uint64_t base) {
     const size_t kSize = 0x8000;
     std::vector<uint8_t> img(kSize, 0);
@@ -74,6 +77,11 @@ static std::vector<uint8_t> MakeSyntheticImage(uint64_t base) {
     Put32(img, sec + 56, 0x6E00);
     Put32(img, sec + 60, 0x600);
     Put32(img, sec + 76, 0x40000040);  // IMAGE_SCN_CNT_INITIALIZED_DATA | MEM_READ
+
+    // 48 8B 0D E9 3F 00 00: mov rcx, [rip+0x3FE9] -> next 0x1017 + 0x3FE9 = 0x5000
+    Put16(img, 0x1010, 0x8B48);
+    img[0x1012] = 0x0D;
+    Put32(img, 0x1013, 0x00003FE9);
 
     // vtables: [-1] slot holds the COL VA; entries are function VAs; a non-exec
     // value terminates the walk.
@@ -128,6 +136,11 @@ static std::vector<uint8_t> MakeSyntheticImage(uint64_t base) {
     Put64(img, 0x6100, base + 0x1200);
     Put64(img, 0x6108, 0);
     PutStr(img, 0x6110, ".?AVTestParent@@");
+
+    // unnamed vtable candidate
+    Put64(img, 0x7000, base + 0x1000);
+    Put64(img, 0x7008, base + 0x1020);
+    Put64(img, 0x7010, base + 0x5000);
     return img;
 }
 
@@ -170,12 +183,28 @@ int main() {
     CHECK(parent->entries.size() == 1);
     CHECK(parent->entries[0] == 0x1040);
 
+    const auto globals = ScanGlobalRefs(img, base, pe);
+    CHECK(globals.size() == 1);
+    CHECK(globals[0].rva == 0x5000);
+    CHECK(globals[0].refs >= 1);
+
+    std::unordered_set<uint32_t> named;
+    for (const ClassRec& c : classes) named.insert(c.rva);
+    const auto vtabs = ScanUnnamedVtables(img, base, pe, named);
+    CHECK(vtabs.size() == 1);
+    CHECK(vtabs[0].rva == 0x7000);
+    CHECK(vtabs[0].entries.size() == 2);
+    CHECK(vtabs[0].entries[0] == 0x1000);
+    CHECK(vtabs[0].entries[1] == 0x1020);
+
     // Degenerate inputs must not crash and must report failure.
     const std::vector<uint8_t> tiny(16, 0);
     CHECK(!ParsePeImage(tiny).ok);
     const std::vector<uint8_t> empty;
     CHECK(ScanTypeDescriptors(empty, base).empty());
     CHECK(ScanClasses(empty, base, tds, pe, true).empty());
-    std::printf("ok: synthetic RTTI scan passed\n");
+    CHECK(ScanGlobalRefs(empty, base, pe).empty());
+    CHECK(ScanUnnamedVtables(empty, base, pe, named).empty());
+    std::printf("ok: synthetic scans passed\n");
     return 0;
 }

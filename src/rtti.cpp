@@ -74,7 +74,9 @@ PEInfo ParsePeImage(const std::vector<uint8_t>& image) {
         const uint32_t vaddr = Rd32(p + o + 12);
         const uint32_t rawsize = Rd32(p + o + 16);
         const uint32_t chars = Rd32(p + o + 36);
-        if (chars & 0x20000000u) {
+        const bool exec = (chars & 0x20000000u) != 0;
+        pe.sections.push_back({vaddr, (std::max)(vsize, rawsize), exec});
+        if (exec) {
             pe.exec.emplace_back(vaddr, vaddr + (std::max)(vsize, rawsize));
         }
     }
@@ -196,6 +198,100 @@ std::vector<ClassRec> ScanClasses(const std::vector<uint8_t>& image, uint64_t mo
             }
         }
         out.push_back(std::move(c));
+    }
+    return out;
+}
+
+std::vector<GlobalRef> ScanGlobalRefs(const std::vector<uint8_t>& image, uint64_t moduleBase,
+                                      const PEInfo& pe) {
+    (void)moduleBase;
+    std::vector<GlobalRef> out;
+    const uint8_t* p = image.data();
+    const size_t n = image.size();
+    std::unordered_map<uint32_t, GlobalRef> agg;
+
+    for (const auto& r : pe.exec) {
+        const size_t a = r.first;
+        const size_t b = (std::min)(static_cast<size_t>(r.second), n);
+        for (size_t i = a; i + 7 <= b; ++i) {
+            const uint8_t b0 = p[i];
+            if (b0 == 0x48 || b0 == 0x4C) {
+                const uint8_t b1 = p[i + 1];
+                if (b1 != 0x8B && b1 != 0x89 && b1 != 0x8D) continue;
+                if ((p[i + 2] & 0xC7) != 0x05) continue;
+                const int32_t d = static_cast<int32_t>(Rd32(p + i + 3));
+                const int64_t t = static_cast<int64_t>(i + 7) + d;
+                if (t < 0 || t >= static_cast<int64_t>(n)) continue;
+                if (IsExec(pe, static_cast<uint64_t>(t))) continue;
+                GlobalRef& g = agg[static_cast<uint32_t>(t)];
+                g.rva = static_cast<uint32_t>(t);
+                ++g.refs;
+                if (b1 == 0x89) ++g.writes;
+                if (g.samples.size() < 8) g.samples.push_back(static_cast<uint32_t>(i));
+            } else if (b0 == 0x8B || b0 == 0x89) {
+                if ((p[i + 1] & 0xC7) != 0x05) continue;
+                const int32_t d = static_cast<int32_t>(Rd32(p + i + 2));
+                const int64_t t = static_cast<int64_t>(i + 6) + d;
+                if (t < 0 || t >= static_cast<int64_t>(n)) continue;
+                if (IsExec(pe, static_cast<uint64_t>(t))) continue;
+                GlobalRef& g = agg[static_cast<uint32_t>(t)];
+                g.rva = static_cast<uint32_t>(t);
+                ++g.refs;
+                if (b0 == 0x89) ++g.writes;
+                if (g.samples.size() < 8) g.samples.push_back(static_cast<uint32_t>(i));
+            }
+        }
+    }
+
+    out.reserve(agg.size());
+    for (auto& kv : agg) out.push_back(std::move(kv.second));
+    std::sort(out.begin(), out.end(), [](const GlobalRef& x, const GlobalRef& y) {
+        if (x.refs != y.refs) return x.refs > y.refs;
+        return x.rva < y.rva;
+    });
+    return out;
+}
+
+std::vector<VtableCand> ScanUnnamedVtables(const std::vector<uint8_t>& image, uint64_t moduleBase,
+                                           const PEInfo& pe,
+                                           const std::unordered_set<uint32_t>& named) {
+    std::vector<VtableCand> out;
+    const uint8_t* p = image.data();
+    const size_t n = image.size();
+
+    auto codePtr = [&](uint64_t v) {
+        if (v < moduleBase) return false;
+        const uint64_t r = v - moduleBase;
+        return r < n && IsExec(pe, r);
+    };
+
+    for (const auto& sec : pe.sections) {
+        if (sec.exec) continue;
+        size_t i = sec.vaddr & ~static_cast<size_t>(7);
+        const size_t end = (std::min)(static_cast<size_t>(sec.vaddr) + sec.vsize, n);
+        while (i + 8 <= end) {
+            if (!codePtr(Rd64(p + i))) {
+                i += 8;
+                continue;
+            }
+            bool prevCode = false;
+            if (i >= 8 && i - 8 >= sec.vaddr) prevCode = codePtr(Rd64(p + i - 8));
+            if (prevCode) {
+                i += 8;
+                continue;
+            }
+            VtableCand c;
+            c.rva = static_cast<uint32_t>(i);
+            size_t j = i;
+            while (j + 8 <= end && c.entries.size() < 4096) {
+                const uint64_t e = Rd64(p + j);
+                if (!codePtr(e)) break;
+                c.entries.push_back(static_cast<uint32_t>(e - moduleBase));
+                j += 8;
+            }
+            if (c.entries.size() >= 2 && !named.count(c.rva)) out.push_back(std::move(c));
+            i = j;
+        }
     }
     return out;
 }

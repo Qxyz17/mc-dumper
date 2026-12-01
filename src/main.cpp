@@ -340,6 +340,13 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         return a.rva < b.rva;
     });
 
+    std::unordered_set<uint32_t> named;
+    named.reserve(classes.size());
+    for (const ClassRec& c : classes) named.insert(c.rva);
+    const std::vector<GlobalRef> globals = ScanGlobalRefs(image, base, pe);
+    const std::vector<VtableCand> unnamed = ScanUnnamedVtables(image, base, pe, named);
+    Log("[+] globals: " + U64(globals.size()) + ", unnamed vtables: " + U64(unnamed.size()));
+
     std::string modArr;
     for (size_t i = 0; i < modules.size(); ++i) {
         modArr += ModuleJson(modules[i]);
@@ -370,6 +377,41 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         if (i + 1 < classes.size()) arr += ",";
         arr += "\n";
     }
+
+    std::string garr;
+    garr.reserve(globals.size() * 96);
+    for (size_t i = 0; i < globals.size(); ++i) {
+        const GlobalRef& g = globals[i];
+        garr += "    {\"rva\": " + U64(g.rva) + ", \"va\": " + U64(base + g.rva) +
+                ", \"refs\": " + U64(g.refs) + ", \"writes\": " + U64(g.writes) +
+                ", \"samples\": [";
+        for (size_t k = 0; k < g.samples.size(); ++k) {
+            if (k) garr += ", ";
+            garr += U64(g.samples[k]);
+        }
+        garr += "]}";
+        if (i + 1 < globals.size()) garr += ",";
+        garr += "\n";
+    }
+    const std::string globalsJson = "{\n  \"module\": " + modObj + ",\n  \"globals\": [\n" +
+                                    garr + "  ]\n}\n";
+
+    std::string varr;
+    varr.reserve(unnamed.size() * 128);
+    for (size_t i = 0; i < unnamed.size(); ++i) {
+        const VtableCand& v = unnamed[i];
+        varr += "    {\"rva\": " + U64(v.rva) + ", \"va\": " + U64(base + v.rva) +
+                ", \"entries\": [";
+        for (size_t k = 0; k < v.entries.size(); ++k) {
+            if (k) varr += ", ";
+            varr += U64(v.entries[k]);
+        }
+        varr += "]}";
+        if (i + 1 < unnamed.size()) varr += ",";
+        varr += "\n";
+    }
+    const std::string vtablesJson = "{\n  \"module\": " + modObj + ",\n  \"vtables\": [\n" +
+                                    varr + "  ]\n}\n";
 
     std::string outputs = "{";
     bool first = true;
@@ -418,8 +460,11 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     const std::wstring clsPath = outDir + L"\\classes.json";
     const std::wstring mergedPath = outDir + L"\\fullDump.json";
     const std::wstring hppPath = outDir + L"\\classes.hpp";
+    const std::wstring gPath = outDir + L"\\globals.json";
+    const std::wstring vPath = outDir + L"\\vtables.json";
     if (!WriteFileUtf8(offPath, off) || !WriteFileUtf8(clsPath, clsJson) ||
-        !WriteFileUtf8(mergedPath, merged) || !WriteFileUtf8(hppPath, hpp)) {
+        !WriteFileUtf8(mergedPath, merged) || !WriteFileUtf8(hppPath, hpp) ||
+        !WriteFileUtf8(gPath, globalsJson) || !WriteFileUtf8(vPath, vtablesJson)) {
         Log("[-] failed to write output files");
         return 2;
     }

@@ -38,6 +38,8 @@ output/
   classes.json                      classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
   classes.hpp                       C++ constants
   fullDump.json                     merged metadata + classes
+  globals.json                      RIP-relative data slots: rva, va, ref count, writes, sample code RVAs
+  vtables.json                      vtable candidates without RTTI names (rva + function entries)
   Minecraft.Windows.exe.image.bin   full RVA-space module image (live mode; git-ignored)
   fullDump.dmp                      optional MiniDump (--full-dump)
   run.log                           tool log

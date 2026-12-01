@@ -1,6 +1,6 @@
 # mc-dumper
 
-Extracts RTTI classes, vtables and module layout from a running Minecraft.Windows.exe (Bedrock). C++17, Win32 only.
+Extracts RTTI classes, vtables, RIP-relative globals and module layout from a running Minecraft.Windows.exe (Bedrock). C++17, Win32 only.
 
 Three modes:
 

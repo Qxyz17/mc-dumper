@@ -11,6 +11,7 @@ endif()
 
 add_executable(mc-dumper
   src/main.cpp
+  src/analysis.cpp
   src/rtti.cpp
   src/rtti.h
 )

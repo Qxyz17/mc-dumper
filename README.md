@@ -1,6 +1,6 @@
 # mc-dumper
 
-Extracts RTTI classes, vtables, RIP-relative globals and module layout from a running Minecraft.Windows.exe (Bedrock). C++17, Win32 only.
+Extracts RTTI classes, vtables, RIP-relative globals, static x64 member-access candidates, function-signature candidates, pointer-chain candidates and module layout from a running Minecraft.Windows.exe (Bedrock). C++17, Win32 only.
 
 Three modes:
 
@@ -36,7 +36,11 @@ The exe has a `requireAdministrator` manifest; reading the game process needs ad
 output/
   offsets.json                      module base/size, module table, version, counts
   classes.json                      classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
-  classes.hpp                       C++ constants
+  classes.hpp                       ASLR-friendly vtable RVA helpers
+  sdk.hpp                            generated SDK helpers, vtable RVAs, member-offset candidates and function-slot RVAs
+  function_signatures.json           function RVA, AOB signature, parameter-register and return-type candidates
+  member_offsets.json                class/vtable member-offset candidates aggregated from analyzed functions
+  pointer_chains.json                RIP-relative global to load/LEA chain candidates
   fullDump.json                     merged metadata + classes
   globals.json                      RIP-relative data slots: rva, va, ref count, writes, sample code RVAs
   vtables.json                      vtable candidates without RTTI names (rva + function entries)
@@ -45,6 +49,6 @@ output/
   run.log                           tool log
 ```
 
-`output/` is overwritten on every capture. Replaying `image.bin` reproduces `classes.json` and `fullDump.json` byte-for-byte; `classes.hpp` differs only in its header comment. `image.bin` stays local (over 100 MB, and it is a copy of the game image).
+`output/` is overwritten on every capture. The new analysis artifacts are static candidates: validate a member offset against runtime object data before using it, and treat a function signature as callable only after confirming the real ABI and object type. Replaying `image.bin` reproduces `classes.json` and `fullDump.json` byte-for-byte; `classes.hpp` differs only in its header comment. `image.bin` stays local (over 100 MB, and it is a copy of the game image).
 
 NetEase builds expose RTTI for a subset of the engine, mostly the UI layer.

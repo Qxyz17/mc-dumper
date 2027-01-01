@@ -22,11 +22,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <set>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
+#include "analysis.h"
 #include "rtti.h"
 
 #pragma comment(lib, "dbghelp.lib")
@@ -345,7 +349,43 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     for (const ClassRec& c : classes) named.insert(c.rva);
     const std::vector<GlobalRef> globals = ScanGlobalRefs(image, base, pe);
     const std::vector<VtableCand> unnamed = ScanUnnamedVtables(image, base, pe, named);
-    Log("[+] globals: " + U64(globals.size()) + ", unnamed vtables: " + U64(unnamed.size()));
+    const std::vector<PointerChainCandidate> chains = ScanPointerChains(image, base, pe, globals);
+    Log("[+] globals: " + U64(globals.size()) + ", unnamed vtables: " + U64(unnamed.size()) +
+        ", pointer chains: " + U64(chains.size()));
+
+    struct MemberAgg {
+        uint32_t hits = 0;
+        std::set<std::string> types;
+        std::set<std::string> accesses;
+        std::set<uint32_t> functions;
+        std::set<uint32_t> instructions;
+    };
+
+    std::map<uint32_t, FunctionAnalysis> functionsByRva;
+    std::map<uint32_t, std::map<uint32_t, MemberAgg>> membersByVtable;
+    if (entries) {
+        for (const ClassRec& c : classes) {
+            for (uint32_t functionRva : c.entries) {
+                if (functionRva >= image.size()) continue;
+                if (functionsByRva.find(functionRva) == functionsByRva.end()) {
+                    functionsByRva.emplace(functionRva,
+                                            AnalyzeFunction(image, base, pe, functionRva));
+                }
+                const auto fit = functionsByRva.find(functionRva);
+                if (fit == functionsByRva.end()) continue;
+                for (const MemberAccess& m : fit->second.members) {
+                    MemberAgg& agg = membersByVtable[c.rva][m.offset];
+                    ++agg.hits;
+                    agg.types.insert(m.type);
+                    agg.accesses.insert(m.access);
+                    agg.functions.insert(functionRva);
+                    agg.instructions.insert(m.instructionRva);
+                }
+            }
+        }
+    }
+    Log("[+] analyzed unique functions: " + U64(functionsByRva.size()) +
+        ", class member candidates: " + U64(membersByVtable.size()));
 
     std::string modArr;
     for (size_t i = 0; i < modules.size(); ++i) {
@@ -355,15 +395,18 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
     const std::string modObj = ModuleObj(moduleName, base, image.size());
     const std::string counts = "{\"typeDescriptors\": " + U64(tds.size()) +
-                               ", \"classes\": " + U64(classes.size()) + "}";
+                               ", \"classes\": " + U64(classes.size()) +
+                               ", \"functionsAnalyzed\": " + U64(functionsByRva.size()) +
+                               ", \"pointerChains\": " + U64(chains.size()) + "}";
 
     std::string arr;
-    arr.reserve(classes.size() * 160);
+    arr.reserve(classes.size() * 180);
     for (size_t i = 0; i < classes.size(); ++i) {
         const ClassRec& c = classes[i];
         arr += "    {\"name\": " + JStr(c.name) + ", \"demangled\": " + JStr(c.demangled) +
-               ", \"vtable\": " + U64(c.vtable) + ", \"rva\": " + U64(c.rva) +
-               ", \"offset\": " + U64(c.offset) + ", \"depth\": " + U64(c.depth) +
+               ", \"vtable\": " + U64(c.vtable) + ", \"rva\": " + U64(c.rva) + ", \"vtableRva\": " + U64(c.rva) +
+               ", \"vtableRvaHex\": " + JStr(Hex(c.rva)) + ", \"offset\": " + U64(c.offset) +
+               ", \"depth\": " + U64(c.depth) +
                ", \"parent\": " + (c.parent.empty() ? std::string("null") : JStr(c.parent));
         if (entries) {
             arr += ", \"entries\": [";
@@ -379,12 +422,12 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
 
     std::string garr;
-    garr.reserve(globals.size() * 96);
+    garr.reserve(globals.size() * 120);
     for (size_t i = 0; i < globals.size(); ++i) {
         const GlobalRef& g = globals[i];
-        garr += "    {\"rva\": " + U64(g.rva) + ", \"va\": " + U64(base + g.rva) +
-                ", \"refs\": " + U64(g.refs) + ", \"writes\": " + U64(g.writes) +
-                ", \"samples\": [";
+        garr += "    {\"rva\": " + U64(g.rva) + ", \"rvaHex\": " + JStr(Hex(g.rva)) +
+                ", \"va\": " + U64(base + g.rva) + ", \"refs\": " + U64(g.refs) +
+                ", \"writes\": " + U64(g.writes) + ", \"samples\": [";
         for (size_t k = 0; k < g.samples.size(); ++k) {
             if (k) garr += ", ";
             garr += U64(g.samples[k]);
@@ -397,11 +440,11 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
                                     garr + "  ]\n}\n";
 
     std::string varr;
-    varr.reserve(unnamed.size() * 128);
+    varr.reserve(unnamed.size() * 160);
     for (size_t i = 0; i < unnamed.size(); ++i) {
         const VtableCand& v = unnamed[i];
-        varr += "    {\"rva\": " + U64(v.rva) + ", \"va\": " + U64(base + v.rva) +
-                ", \"entries\": [";
+        varr += "    {\"rva\": " + U64(v.rva) + ", \"rvaHex\": " + JStr(Hex(v.rva)) +
+                ", \"va\": " + U64(base + v.rva) + ", \"entries\": [";
         for (size_t k = 0; k < v.entries.size(); ++k) {
             if (k) varr += ", ";
             varr += U64(v.entries[k]);
@@ -413,6 +456,112 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     const std::string vtablesJson = "{\n  \"module\": " + modObj + ",\n  \"vtables\": [\n" +
                                     varr + "  ]\n}\n";
 
+    std::string farr;
+    farr.reserve(functionsByRva.size() * 320);
+    size_t fi = 0;
+    for (const auto& kv : functionsByRva) {
+        const FunctionAnalysis& f = kv.second;
+        farr += "    {\"rva\": " + U64(f.rva) + ", \"rvaHex\": " + JStr(Hex(f.rva)) +
+                ", \"va\": " + U64(base + f.rva) + ", \"size\": " + U64(f.size) +
+                ", \"signature\": " + JStr(f.signature) +
+                ", \"returnType\": " + JStr(f.returnType) + ", \"candidate\": true,\n";
+        farr += "      \"params\": [";
+        for (size_t i = 0; i < f.params.size(); ++i) {
+            if (i) farr += ", ";
+            farr += JStr(f.params[i]);
+        }
+        farr += "],\n      \"members\": [";
+        for (size_t i = 0; i < f.members.size(); ++i) {
+            const MemberAccess& m = f.members[i];
+            if (i) farr += ", ";
+            farr += "{\"offset\": " + U64(m.offset) + ", \"offsetHex\": " +
+                    JStr(Hex(m.offset)) + ", \"instructionRva\": " + U64(m.instructionRva) +
+                    ", \"instructionVa\": " + U64(base + m.instructionRva) +
+                    ", \"access\": " + JStr(m.access) + ", \"type\": " + JStr(m.type) +
+                    ", \"width\": " + U64(m.width) + ", \"candidate\": true}";
+        }
+        farr += "]\n    }";
+        if (++fi < functionsByRva.size()) farr += ",";
+        farr += "\n";
+    }
+    const std::string functionJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"functions\": [\n" + farr +
+        "  ]\n}\n";
+
+    std::string marr;
+    marr.reserve(classes.size() * 220);
+    for (size_t ci = 0; ci < classes.size(); ++ci) {
+        const ClassRec& c = classes[ci];
+        marr += "    {\"name\": " + JStr(c.name) + ", \"demangled\": " + JStr(c.demangled) +
+                ", \"vtableRva\": " + U64(c.rva) + ", \"vtableRvaHex\": " + JStr(Hex(c.rva)) +
+                ", \"members\": [";
+        const auto mit = membersByVtable.find(c.rva);
+        if (mit != membersByVtable.end()) {
+            size_t mi = 0;
+            for (const auto& mkv : mit->second) {
+                const MemberAgg& m = mkv.second;
+                if (mi++) marr += ", ";
+                marr += "{\"offset\": " + U64(mkv.first) + ", \"offsetHex\": " +
+                        JStr(Hex(mkv.first)) + ", \"hits\": " + U64(m.hits) +
+                        ", \"types\": [";
+                size_t n = 0;
+                for (const auto& t : m.types) {
+                    if (n++) marr += ", ";
+                    marr += JStr(t);
+                }
+                marr += "], \"access\": [";
+                n = 0;
+                for (const auto& a : m.accesses) {
+                    if (n++) marr += ", ";
+                    marr += JStr(a);
+                }
+                marr += "], \"functions\": [";
+                n = 0;
+                for (uint32_t rva : m.functions) {
+                    if (n++) marr += ", ";
+                    marr += U64(rva);
+                }
+                marr += "], \"instructions\": [";
+                n = 0;
+                for (uint32_t rva : m.instructions) {
+                    if (n++) marr += ", ";
+                    marr += U64(rva);
+                }
+                marr += "], \"candidate\": true}";
+            }
+        }
+        marr += "]}";
+        if (ci + 1 < classes.size()) marr += ",";
+        marr += "\n";
+    }
+    const std::string memberJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"classes\": [\n" + marr +
+        "  ]\n}\n";
+
+    std::string parr;
+    parr.reserve(chains.size() * 240);
+    for (size_t i = 0; i < chains.size(); ++i) {
+        const PointerChainCandidate& c = chains[i];
+        parr += "    {\"rootRva\": " + U64(c.rootRva) + ", \"rootRvaHex\": " +
+                JStr(Hex(c.rootRva)) + ", \"rootVa\": " + U64(base + c.rootRva) +
+                ", \"sampleRva\": " + U64(c.sampleRva) + ", \"terminalRva\": " +
+                U64(c.terminalRva) + ", \"expression\": " + JStr(c.expression) +
+                ", \"candidate\": true, \"steps\": [";
+        for (size_t k = 0; k < c.steps.size(); ++k) {
+            if (k) parr += ", ";
+            parr += JStr(c.steps[k]);
+        }
+        parr += "]}";
+        if (i + 1 < chains.size()) parr += ",";
+        parr += "\n";
+    }
+    const std::string pointerJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"pointerChains\": [\n" + parr +
+        "  ]\n}\n";
+
     std::string outputs = "{";
     bool first = true;
     if (!imagePath.empty()) {
@@ -422,7 +571,10 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     if (!dumpPath.empty()) {
         if (!first) outputs += ", ";
         outputs += "\"fullDump\": " + JStr(W2A(dumpPath));
+        first = false;
     }
+    if (!first) outputs += ", ";
+    outputs += "\"classes\": \"classes.json\", \"classesHeader\": \"classes.hpp\", \"sdkHeader\": \"sdk.hpp\", \"globals\": \"globals.json\", \"vtables\": \"vtables.json\", \"functionSignatures\": \"function_signatures.json\", \"memberOffsets\": \"member_offsets.json\", \"pointerChains\": \"pointer_chains.json\"";
     outputs += "}";
 
     std::string off;
@@ -442,42 +594,108 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
                                                  : JStr(W2A(dumpPath))) +
                                ",\n  \"counts\": " + counts + "\n}\n";
 
-    std::string hpp;
-    hpp += "// generated by mc-dumper\n";
-    hpp += "// module: " + moduleName + " base " + Hex(base) + " (source: " + source + ")\n";
-    hpp += "#pragma once\n#include <cstdint>\n\nnamespace mcbedrock_rtti {\n";
     std::unordered_map<std::string, int> used;
+    std::map<uint32_t, std::string> classIds;
     for (const ClassRec& c : classes) {
         const std::string id0 = Ident(c.demangled.empty() ? c.name : c.demangled);
         const int k = ++used[id0];
-        const std::string id = (k > 1) ? id0 + "_" + std::to_string(k) : id0;
-        hpp += "    constexpr std::uintptr_t " + id + " = " + Hex(c.vtable) + ";  // RVA " +
-               Hex(c.rva) + "\n";
+        classIds[c.rva] = (k > 1) ? id0 + "_" + std::to_string(k) : id0;
     }
-    hpp += "}\n";
+
+    std::string classesHpp;
+    classesHpp += "// generated by mc-dumper; all addresses are moduleBase + RVA\n";
+    classesHpp += "#pragma once\n#include <cstdint>\n\nnamespace mcbedrock_rtti {\n";
+    for (const ClassRec& c : classes) {
+        const std::string& id = classIds[c.rva];
+        classesHpp += "    inline constexpr std::uintptr_t " + id + "_vtable_rva = " +
+                      Hex(c.rva) + ";\n";
+        classesHpp += "    inline std::uintptr_t " + id + "_vtable(std::uintptr_t moduleBase) { return moduleBase + " +
+                      id + "_vtable_rva; }\n";
+    }
+    classesHpp += "}\n";
+
+    std::string sdkHpp;
+    sdkHpp += "// generated by mc-dumper\n";
+    sdkHpp += "// module: " + moduleName + " snapshotBase " + Hex(base) +
+              " source: " + source + "\n";
+    sdkHpp += "// Member offsets and function signatures are static candidates; validate them against the target build.\n";
+    sdkHpp += "#pragma once\n#include <cstdint>\n\nnamespace mcbedrock_sdk {\n";
+    sdkHpp += "inline constexpr std::uintptr_t kSnapshotBase = " + Hex(base) + ";\n";
+    sdkHpp += "inline constexpr std::uint32_t kImageSize = " + U64(image.size()) + "u;\n\n";
+    sdkHpp += "template <class Ret, class... Args>\ninline Ret call_rva(std::uintptr_t moduleBase, std::uintptr_t rva, Args... args) {\n";
+    sdkHpp += "    using Fn = Ret(*)(Args...);\n    return reinterpret_cast<Fn>(moduleBase + rva)(args...);\n}\n\n";
+    sdkHpp += "namespace vtable {\n";
+    for (const ClassRec& c : classes) {
+        const std::string& id = classIds[c.rva];
+        sdkHpp += "    inline constexpr std::uintptr_t " + id + "_rva = " + Hex(c.rva) + ";\n";
+        sdkHpp += "    inline std::uintptr_t " + id + "(std::uintptr_t moduleBase) { return moduleBase + " +
+                  id + "_rva; }\n";
+    }
+    sdkHpp += "}\n\nnamespace field_offsets {\n";
+    for (const ClassRec& c : classes) {
+        const auto mit = membersByVtable.find(c.rva);
+        if (mit == membersByVtable.end() || mit->second.empty()) continue;
+        const std::string& id = classIds[c.rva];
+        sdkHpp += "namespace " + id + " {\n";
+        for (const auto& mkv : mit->second) {
+            sdkHpp += "    inline constexpr std::uintptr_t field_" + Hex(mkv.first).substr(2) +
+                      " = " + Hex(mkv.first) + ";\n";
+        }
+        sdkHpp += "}\n";
+    }
+    sdkHpp += "}\n\nnamespace function_rva {\n";
+    for (const ClassRec& c : classes) {
+        if (c.entries.empty()) continue;
+        const std::string& id = classIds[c.rva];
+        sdkHpp += "namespace " + id + " {\n";
+        for (size_t slot = 0; slot < c.entries.size(); ++slot) {
+            const uint32_t rva = c.entries[slot];
+            sdkHpp += "    inline constexpr std::uintptr_t slot_" + std::to_string(slot) +
+                      "_rva = " + Hex(rva) + ";\n";
+            const auto fit = functionsByRva.find(rva);
+            if (fit != functionsByRva.end()) {
+                sdkHpp += "    // return=" + fit->second.returnType + " params=";
+                for (size_t pi = 0; pi < fit->second.params.size(); ++pi) {
+                    if (pi) sdkHpp += ",";
+                    sdkHpp += fit->second.params[pi];
+                }
+                sdkHpp += "\n";
+            }
+        }
+        sdkHpp += "}\n";
+    }
+    sdkHpp += "}\n}\n";
 
     const std::wstring offPath = outDir + L"\\offsets.json";
     const std::wstring clsPath = outDir + L"\\classes.json";
     const std::wstring mergedPath = outDir + L"\\fullDump.json";
     const std::wstring hppPath = outDir + L"\\classes.hpp";
+    const std::wstring sdkPath = outDir + L"\\sdk.hpp";
     const std::wstring gPath = outDir + L"\\globals.json";
     const std::wstring vPath = outDir + L"\\vtables.json";
+    const std::wstring fPath = outDir + L"\\function_signatures.json";
+    const std::wstring mPath = outDir + L"\\member_offsets.json";
+    const std::wstring pPath = outDir + L"\\pointer_chains.json";
     if (!WriteFileUtf8(offPath, off) || !WriteFileUtf8(clsPath, clsJson) ||
-        !WriteFileUtf8(mergedPath, merged) || !WriteFileUtf8(hppPath, hpp) ||
-        !WriteFileUtf8(gPath, globalsJson) || !WriteFileUtf8(vPath, vtablesJson)) {
+        !WriteFileUtf8(mergedPath, merged) || !WriteFileUtf8(hppPath, classesHpp) ||
+        !WriteFileUtf8(sdkPath, sdkHpp) || !WriteFileUtf8(gPath, globalsJson) ||
+        !WriteFileUtf8(vPath, vtablesJson) || !WriteFileUtf8(fPath, functionJson) ||
+        !WriteFileUtf8(mPath, memberJson) || !WriteFileUtf8(pPath, pointerJson)) {
         Log("[-] failed to write output files");
         return 2;
     }
 
     Log("[ok] base=" + Hex(base) + " size=" + U64(image.size()) + " version=" + version);
-    Log("[ok] classes=" + U64(classes.size()) + " typeDescriptors=" + U64(tds.size()));
+    Log("[ok] classes=" + U64(classes.size()) + " typeDescriptors=" + U64(tds.size()) +
+        " functions=" + U64(functionsByRva.size()) + " chains=" + U64(chains.size()));
     std::string sample;
     for (size_t i = 0; i < classes.size() && i < 20; ++i) {
         if (i) sample += ", ";
         sample += classes[i].demangled;
     }
-    if (!sample.empty()) Log("[sample] " + sample);
-    Log("[out] " + W2A(outDir));
+    if (!sample.empty()) Log("[ok] sample classes: " + sample);
+    Log("[ok] outputs: offsets.json classes.json classes.hpp sdk.hpp globals.json vtables.json "
+        "function_signatures.json member_offsets.json pointer_chains.json");
     return 0;
 }
 
@@ -595,6 +813,7 @@ void PrintHelp() {
     std::printf("  --image <file>  parse a captured image.bin instead of the live process\n");
     std::printf("  --base <addr>   runtime base recorded for that image (required with --image)\n");
     std::printf("  --version <s>   version string to record with --image\n");
+    std::printf("\noutputs also include sdk.hpp, function_signatures.json, member_offsets.json, pointer_chains.json\n");
     std::printf("  --help          show this text\n\n");
     std::printf("Live mode writes output\\Minecraft.Windows.exe.image.bin (full module image, RVA space).\n");
     std::printf("Live mode requires admin (the game runs as an AppContainer/UWP process).\n");

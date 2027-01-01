@@ -1,54 +1,80 @@
 # mc-dumper
 
-Extracts RTTI classes, vtables, RIP-relative globals, static x64 member-access candidates, function-signature candidates, pointer-chain candidates and module layout from a running Minecraft.Windows.exe (Bedrock). C++17, Win32 only.
+A Windows x64 dumper for `Minecraft.Windows.exe` (Bedrock). It reads RTTI and vtables, finds RIP-relative globals, and scans x64 code for member-access, function, and pointer-chain candidates.
 
-Three modes:
+## Modes
 
-- live capture (default): attach to the process, write `output\*.json` and `output\Minecraft.Windows.exe.image.bin`
-- image replay: `--image <file> --base <addr>` parses a captured image.bin offline
-- full MiniDump: `--full-dump` writes `fullDump.dmp`
+Live capture is the default. It attaches to the running game and writes the dump files to `output\`.
+
+Image replay reads a previously captured module image without starting the game.
+
+MiniDump mode also writes `fullDump.dmp`.
 
 ## Build
 
-Visual Studio 2022 (MSVC) + CMake:
+Use Visual Studio 2022 with MSVC and CMake.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
-# binary: build\Release\mc-dumper.exe
-# tests : ctest --test-dir build -C Release --output-on-failure
+ctest --test-dir build -C Release --output-on-failure
 ```
+
+The executable is `build\Release\mc-dumper.exe`.
 
 ## Usage
 
 ```powershell
-mc-dumper.exe                     # live capture
-mc-dumper.exe --no-image          # live capture, no image.bin
+mc-dumper.exe
+mc-dumper.exe --no-image
 mc-dumper.exe --image output\Minecraft.Windows.exe.image.bin --base <runtime base>
-mc-dumper.exe --exe Minecraft.exe --pid 1234 --full-dump
+mc-dumper.exe --exe Minecraft.Windows.exe --pid 1234 --full-dump
 ```
 
-The exe has a `requireAdministrator` manifest; reading the game process needs admin.
+Run live capture as administrator. The game runs as an AppContainer process, so a normal user process cannot read all of its memory.
+
+Options:
+
+```text
+--out <dir>       output directory. Default: <exe directory>\output
+--exe <name>      process or module name. Default: Minecraft.Windows.exe
+--pid <pid>       target process ID
+--full-dump       also write fullDump.dmp
+--no-image        skip Minecraft.Windows.exe.image.bin in live mode
+--no-entries      skip per-vtable function-pointer RVAs
+--image <file>    replay a captured image.bin
+--base <addr>     runtime base for --image
+--version <text>  version string recorded during image replay
+--help            print the options
+```
+
+`--base` is required with `--image`.
 
 ## Output
 
-```
+```text
 output/
-  offsets.json                      module base/size, module table, version, counts
-  classes.json                      classes: mangled/demangled name, vtable VA, RVA, hierarchy, entries
-  classes.hpp                       ASLR-friendly vtable RVA helpers
-  sdk.hpp                            generated SDK helpers, vtable RVAs, member-offset candidates and function-slot RVAs
-  function_signatures.json           function RVA, AOB signature, parameter-register and return-type candidates
-  member_offsets.json                class/vtable member-offset candidates aggregated from analyzed functions
-  pointer_chains.json                RIP-relative global to load/LEA chain candidates
-  fullDump.json                     merged metadata + classes
-  globals.json                      RIP-relative data slots: rva, va, ref count, writes, sample code RVAs
-  vtables.json                      vtable candidates without RTTI names (rva + function entries)
-  Minecraft.Windows.exe.image.bin   full RVA-space module image (live mode; git-ignored)
-  fullDump.dmp                      optional MiniDump (--full-dump)
-  run.log                           tool log
+  offsets.json
+  classes.json
+  classes.hpp
+  sdk.hpp
+  function_signatures.json
+  member_offsets.json
+  pointer_chains.json
+  fullDump.json
+  globals.json
+  vtables.json
+  Minecraft.Windows.exe.image.bin
+  fullDump.dmp
+  run.log
 ```
 
-`output/` is overwritten on every capture. The new analysis artifacts are static candidates: validate a member offset against runtime object data before using it, and treat a function signature as callable only after confirming the real ABI and object type. Replaying `image.bin` reproduces `classes.json` and `fullDump.json` byte-for-byte; `classes.hpp` differs only in its header comment. `image.bin` stays local (over 100 MB, and it is a copy of the game image).
+`fullDump.dmp` is written only with `--full-dump`. `Minecraft.Windows.exe.image.bin` is written in live mode unless `--no-image` is used. Both files can be large.
 
-NetEase builds expose RTTI for a subset of the engine, mostly the UI layer.
+The JSON files contain module data, RTTI classes, vtables, RIP-relative globals, function entry RVAs, member-offset candidates, and pointer-chain candidates. `sdk.hpp` and `classes.hpp` contain the generated C++ helpers.
+
+The member offsets, function signatures, and pointer chains come from static x64 analysis. They are candidates tied to the captured build. Check them against runtime data before using them. Function calls still need the correct object type and ABI.
+
+Each run replaces the files in `output\`. Image replay uses the captured image and recorded base address, then writes a new set of analysis files.
+
+Some NetEase builds expose RTTI for only part of the engine. Most of the names found so far are from the UI layer.

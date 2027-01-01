@@ -5,6 +5,7 @@
     "size": 227422208,
     "runtimeBase": true
   },
+  "resultStatus": "candidate", "validated": false, "verification": {"status": "not_validated", "method": "static_image_analysis"},
   "analysis": "static_x64_heuristic",
   "pointerChains": [
     {"rootRva": 145111748, "rootRvaHex": "0x8A63AC4", "rootVa": 140698096057028, "sampleRva": 474324, "terminalRva": 474332, "expression": "&(global[0x73CDE])", "candidate": true, "steps": ["lea rdx <- global[0x73CD7]", "lea rcx <- global[0x73CDE]"]},

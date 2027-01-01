@@ -80,11 +80,11 @@ The JSON files contain module data, RTTI classes, vtables, RIP-relative globals,
 
 `semantic_index.json` adds heuristic semantic candidates for world and dimension objects, entities and players, blocks, items, containers, inventories, physics, cameras, UI, rendering, input, networking, scripts, resources, audio, and platform code. It combines RTTI names, ASCII/UTF-16 strings referenced from executable code, vtable ownership, and direct or RIP-relative call edges.
 
-`world_chain.json` is the complete runtime category view: world, entities, players, blocks, items, containers, inventories, rendering, cameras, UI, input, networking, physics, scripts, resources, audio, and platform code. Each hit carries RVA/VA fields and, when available, the inferred function signature and parameters. `call_chains.json` contains the raw call edges and bounded call chains starting from categorized functions.
+All generated analysis files use `resultStatus: "candidate"` and `validated: false`. This is deliberate: the tool performs static image analysis and does not prove a live object pointer chain, a player/container/inventory object, a render entry point, an input call chain, or a callable ABI.
 
-These semantic records are static candidates tied to the captured build. They narrow the next reverse-engineering step; verify each class or function against the image and live process before treating it as a runtime object.
+`world_chain.json` is a candidate hit index across runtime categories: world, entities, players, blocks, items, containers, inventories, rendering, cameras, UI, input, networking, physics, scripts, resources, audio, and platform code. It is not a verified player or world pointer chain. `call_chains.json` contains candidate call edges and bounded graph walks starting from categorized functions.
 
-The member offsets, function signatures, and pointer chains come from static x64 analysis. They are candidates tied to the captured build. Check them against runtime data before using them. Function calls still need the correct object type and ABI.
+`semantic_index.json`, `function_signatures.json`, `member_offsets.json`, `pointer_chains.json`, `classes.json`, `globals.json`, and `vtables.json` follow the same rule. Their records are static candidates tied to the captured build. `sdk.hpp` and `classes.hpp` are generated candidate helpers, not a validated SDK. Verify each class, field, function, chain, render/input entry, object type, and ABI against the image and live process before use.
 
 Each run replaces the files in `output\`. Image replay uses the captured image and recorded base address, then writes a new set of analysis files.
 

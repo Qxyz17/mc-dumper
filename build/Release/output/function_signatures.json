@@ -5,6 +5,7 @@
     "size": 227422208,
     "runtimeBase": true
   },
+  "resultStatus": "candidate", "validated": false, "verification": {"status": "not_validated", "method": "static_image_analysis"},
   "analysis": "static_x64_heuristic",
   "functions": [
     {"rva": 2410800, "rvaHex": "0x24C930", "va": 140697953356080, "size": 0, "signature": "", "returnType": "unknown", "candidate": true,

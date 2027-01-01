@@ -5,6 +5,7 @@
     "size": 227422208,
     "runtimeBase": true
   },
+  "resultStatus": "candidate", "validated": false, "verification": {"status": "not_validated", "method": "static_image_analysis"},
   "analysis": "static_x64_heuristic",
   "classes": [
     {"name": ".?AUAABBComponentDescription@@", "demangled": "AABBComponentDescription", "vtableRva": 157663584, "vtableRvaHex": "0x965C160", "members": []},

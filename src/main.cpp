@@ -398,6 +398,10 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         modArr += "\n";
     }
     const std::string modObj = ModuleObj(moduleName, base, image.size());
+    const std::string validationMeta =
+        "\"resultStatus\": \"candidate\", \"validated\": false, "
+        "\"verification\": {\"status\": \"not_validated\", "
+        "\"method\": \"static_image_analysis\"}";
     std::map<std::string, size_t> semanticCounts;
     for (const SemanticHit& hit : semantic.hits) ++semanticCounts[hit.category];
     std::string semanticCountJson = "{";
@@ -433,7 +437,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
             }
             arr += "]";
         }
-        arr += "}";
+        arr += ", \"candidate\": true, \"validated\": false}";
         if (i + 1 < classes.size()) arr += ",";
         arr += "\n";
     }
@@ -449,11 +453,12 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
             if (k) garr += ", ";
             garr += U64(g.samples[k]);
         }
-        garr += "]}";
+        garr += "], \"candidate\": true, \"validated\": false}";
         if (i + 1 < globals.size()) garr += ",";
         garr += "\n";
     }
-    const std::string globalsJson = "{\n  \"module\": " + modObj + ",\n  \"globals\": [\n" +
+    const std::string globalsJson = "{\n  \"module\": " + modObj + ",\n  " +
+                                    validationMeta + ",\n  \"globals\": [\n" +
                                     garr + "  ]\n}\n";
 
     std::string varr;
@@ -466,11 +471,12 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
             if (k) varr += ", ";
             varr += U64(v.entries[k]);
         }
-        varr += "]}";
+        varr += "], \"candidate\": true, \"validated\": false}";
         if (i + 1 < unnamed.size()) varr += ",";
         varr += "\n";
     }
-    const std::string vtablesJson = "{\n  \"module\": " + modObj + ",\n  \"vtables\": [\n" +
+    const std::string vtablesJson = "{\n  \"module\": " + modObj + ",\n  " +
+                                    validationMeta + ",\n  \"vtables\": [\n" +
                                     varr + "  ]\n}\n";
 
     std::string farr;
@@ -503,7 +509,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
     const std::string functionJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"functions\": [\n" + farr +
+        ",\n  " + validationMeta + ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"functions\": [\n" + farr +
         "  ]\n}\n";
 
     std::string marr;
@@ -554,7 +560,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
     const std::string memberJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"classes\": [\n" + marr +
+        ",\n  " + validationMeta + ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"classes\": [\n" + marr +
         "  ]\n}\n";
 
     std::string parr;
@@ -576,7 +582,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
     const std::string pointerJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"pointerChains\": [\n" + parr +
+        ",\n  " + validationMeta + ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"pointerChains\": [\n" + parr +
         "  ]\n}\n";
 
     auto SemanticHitJson = [&](const SemanticHit& hit) {
@@ -593,7 +599,8 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
                           ", \"va\": " + U64(hit.rva ? base + hit.rva : 0) +
                           ", \"offset\": " + U64(hit.offset) +
                           ", \"offsetHex\": " + JStr(Hex(hit.offset)) +
-                          ", \"score\": " + U64(static_cast<uint32_t>(hit.score));
+                          ", \"score\": " + U64(static_cast<uint32_t>(hit.score)) +
+                          ", \"candidate\": true, \"validated\": false";
         const auto fit = functionsByRva.find(hit.functionRva);
         if (fit != functionsByRva.end()) {
             const FunctionAnalysis& f = fit->second;
@@ -634,7 +641,8 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         callsArr += "    {\"callerRva\": " + U64(edge.callerRva) +
                     ", \"callsiteRva\": " + U64(edge.callsiteRva) +
                     ", \"targetRva\": " + U64(edge.targetRva) +
-                    ", \"kind\": " + JStr(edge.kind) + "}";
+                    ", \"kind\": " + JStr(edge.kind) +
+                     ", \"candidate\": true, \"validated\": false}";
         if (i + 1 < semantic.calls.size()) callsArr += ",";
         callsArr += "\n";
     }
@@ -647,13 +655,13 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
             if (n) chainsArr += ", ";
             chainsArr += U64(chain.nodes[n]);
         }
-        chainsArr += "]}";
+        chainsArr += "], \"candidate\": true, \"validated\": false}";
         if (i + 1 < semantic.chains.size()) chainsArr += ",";
         chainsArr += "\n";
     }
     const std::string semanticJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"analysis\": \"rtti_string_and_callgraph_heuristic\",\n  \"categoryCounts\": " +
+        ",\n  " + validationMeta + ",\n  \"analysis\": \"rtti_string_and_callgraph_heuristic\",\n  \"categoryCounts\": " +
         semanticCountJson + ",\n  \"hits\": [\n" + semanticHitsArr +
         "  ],\n  \"calls\": [\n" + callsArr +
         "  ],\n  \"chains\": [\n" + chainsArr + "  ]\n}\n";
@@ -678,16 +686,16 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
             if (n) worldChainsArr += ", ";
             worldChainsArr += U64(chain.nodes[n]);
         }
-        worldChainsArr += "]}";
+        worldChainsArr += "], \"candidate\": true, \"validated\": false}";
     }
     if (!worldChainsArr.empty()) worldChainsArr += "\n";
     const std::string worldJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"scope\": \"all_runtime_categories\",\n  \"hits\": [\n" +
+        ",\n  " + validationMeta + ",\n  \"scope\": \"all_runtime_categories\",\n  \"hits\": [\n" +
         worldHitsArr + "  ],\n  \"chains\": [\n" + worldChainsArr + "  ]\n}\n";
     const std::string callJson =
         "{\n  \"module\": " + modObj +
-        ",\n  \"analysis\": \"direct_and_rip_relative_calls\",\n  \"calls\": [\n" + callsArr +
+        ",\n  " + validationMeta + ",\n  \"analysis\": \"direct_and_rip_relative_calls\",\n  \"calls\": [\n" + callsArr +
         "  ],\n  \"chains\": [\n" + chainsArr + "  ]\n}\n";
     std::string outputs = "{";
     bool first = true;
@@ -708,14 +716,15 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     off += "{\n  \"module\": " + modObj + ",\n";
     off += "  \"version\": " + JStr(version) + ",\n";
     off += "  \"source\": " + JStr(source) + ",\n";
+    off += "  " + validationMeta + ",\n";
     off += "  \"process\": " + processJson + ",\n";
     off += "  \"modules\": [\n" + modArr + "  ],\n";
     off += "  \"counts\": " + counts + ",\n";
     off += "  \"outputs\": " + outputs + "\n}\n";
 
-    const std::string clsJson = "{\n  \"module\": " + modObj + ",\n  \"classes\": [\n" + arr +
+    const std::string clsJson = "{\n  \"module\": " + modObj + ",\n  " + validationMeta + ",\n  \"classes\": [\n" + arr +
                                 "  ]\n}\n";
-    const std::string merged = "{\n  \"module\": " + modObj + ",\n  \"classes\": [\n" + arr +
+    const std::string merged = "{\n  \"module\": " + modObj + ",\n  " + validationMeta + ",\n  \"classes\": [\n" + arr +
                                "  ],\n  \"dumpFile\": " +
                                (dumpPath.empty() ? std::string("null")
                                                  : JStr(W2A(dumpPath))) +
@@ -731,6 +740,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
 
     std::string classesHpp;
     classesHpp += "// generated by mc-dumper; all addresses are moduleBase + RVA\n";
+    classesHpp += "// resultStatus=candidate; validated=false; static image analysis only\n";
     classesHpp += "#pragma once\n#include <cstdint>\n\nnamespace mcbedrock_rtti {\n";
     for (const ClassRec& c : classes) {
         const std::string& id = classIds[c.rva];
@@ -743,6 +753,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
 
     std::string sdkHpp;
     sdkHpp += "// generated by mc-dumper\n";
+    sdkHpp += "// resultStatus=candidate; validated=false; this is not a verified runtime SDK\n";
     sdkHpp += "// module: " + moduleName + " snapshotBase " + Hex(base) +
               " source: " + source + "\n";
     sdkHpp += "// Member offsets and function signatures are static candidates; validate them against the target build.\n";

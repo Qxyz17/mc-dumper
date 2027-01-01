@@ -1,0 +1,14 @@
+[*] target Minecraft.Windows.exe pid=20052
+[+] live image base=0x7FF6CB630000 size=227422208
+[+] module path: C:\Users\18859\Desktop\Mass.WinUI.Updater\Mass.WinUI\data\game\bedrock\x64_mc\Minecraft.Windows.exe
+[+] version=1.21.130.0
+[+] image: D:\UserData\Documents\Codex\2027-01-01\https-github-com-qxyz17-mc-dumper\work\mc-dumper-src\build\Release\output\Minecraft.Windows.exe.image.bin (227422208 bytes)
+[+] type descriptors: 4700
+[+] classes/vtables: 4874
+[+] globals: 329334, unnamed vtables: 48266, pointer chains: 5645
+[+] analyzed unique functions: 21306, class member candidates: 2370
+[+] semantic hits: 158303, call edges: 233, call chains: 289
+[ok] base=0x7FF6CB630000 size=227422208 version=1.21.130.0
+[ok] classes=4874 typeDescriptors=4700 functions=21306 chains=5645
+[ok] sample classes: AABBComponentDescription, AbilityCommand, AbsorptionMobEffect, AbstractArrow, AbstractCandleBlock, AbstractCompassItem, AbstractScene, AcaciaTreeCanopy, AcaciaTreeTrunk, AcceptDeclineInvitationScreenController, AcceptDeclineInvitationScreenController, AchievementOfferInfo, ActivateToolDefinition, ActivateToolNode, ActivatorRailBlock, ActiveDirectoryAuthenticationScreenController, ActiveDirectoryAuthenticationScreenController, ActiveDirectoryIdentity, ActiveDirectoryIdentity, ActiveDirectoryModalsScreenController
+[ok] outputs: offsets.json classes.json classes.hpp sdk.hpp globals.json vtables.json function_signatures.json member_offsets.json pointer_chains.json semantic_index.json world_chain.json call_chains.json

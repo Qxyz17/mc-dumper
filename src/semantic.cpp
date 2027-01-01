@@ -129,9 +129,10 @@ std::vector<std::pair<uint32_t, std::string>> ScanStrings(const std::vector<uint
     return out;
 }
 
-std::vector<uint32_t> FindRipRefs(const std::vector<uint8_t>& image, const PEInfo& pe,
-                                  uint32_t targetRva) {
-    std::vector<uint32_t> refs;
+using RipRefMap = std::unordered_map<uint32_t, std::vector<uint32_t>>;
+
+RipRefMap ScanRipRefs(const std::vector<uint8_t>& image, const PEInfo& pe) {
+    RipRefMap refs;
     for (const auto& range : pe.exec) {
         const size_t begin = range.first;
         const size_t end = (std::min)(image.size(), static_cast<size_t>(range.second));
@@ -146,7 +147,8 @@ std::vector<uint32_t> FindRipRefs(const std::vector<uint8_t>& image, const PEInf
             int32_t disp = 0;
             std::memcpy(&disp, image.data() + p + 2, sizeof(disp));
             const int64_t target = static_cast<int64_t>(p + 6) + disp;
-            if (target == targetRva) refs.push_back(static_cast<uint32_t>(i));
+            if (target < 0 || target >= static_cast<int64_t>(image.size())) continue;
+            refs[static_cast<uint32_t>(target)].push_back(static_cast<uint32_t>(i));
         }
     }
     return refs;
@@ -228,11 +230,13 @@ SemanticAnalysis AnalyzeSemantic(const std::vector<uint8_t>& image, const PEInfo
     }
 
     const auto strings = ScanStrings(image, pe);
+    const RipRefMap ripRefs = ScanRipRefs(image, pe);
     for (const auto& stringPair : strings) {
         const auto matches = MatchRules(stringPair.second);
         if (matches.empty()) continue;
-        const auto refs = FindRipRefs(image, pe, stringPair.first);
-        for (uint32_t ref : refs) {
+        const auto refIt = ripRefs.find(stringPair.first);
+        if (refIt == ripRefs.end()) continue;
+        for (uint32_t ref : refIt->second) {
             const int functionRva = FunctionFor(functionsByRva, ref);
             for (const auto& match : matches) {
                 const Rule* rule = FindRule(match.first);

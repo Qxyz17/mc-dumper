@@ -63,6 +63,9 @@ output/
   function_signatures.json
   member_offsets.json
   pointer_chains.json
+  semantic_index.json
+  world_chain.json
+  call_chains.json
   fullDump.json
   globals.json
   vtables.json
@@ -74,6 +77,12 @@ output/
 `fullDump.dmp` is written only with `--full-dump`. `Minecraft.Windows.exe.image.bin` is written in live mode unless `--no-image` is used. Both files can be large.
 
 The JSON files contain module data, RTTI classes, vtables, RIP-relative globals, function entry RVAs, member-offset candidates, and pointer-chain candidates. `sdk.hpp` and `classes.hpp` contain the generated C++ helpers.
+
+`semantic_index.json` adds heuristic semantic candidates for world and dimension objects, entities and players, blocks, items, containers, inventories, physics, cameras, UI, rendering, input, networking, scripts, resources, audio, and platform code. It combines RTTI names, ASCII/UTF-16 strings referenced from executable code, vtable ownership, and direct or RIP-relative call edges.
+
+`world_chain.json` is the complete runtime category view: world, entities, players, blocks, items, containers, inventories, rendering, cameras, UI, input, networking, physics, scripts, resources, audio, and platform code. Each hit carries RVA/VA fields and, when available, the inferred function signature and parameters. `call_chains.json` contains the raw call edges and bounded call chains starting from categorized functions.
+
+These semantic records are static candidates tied to the captured build. They narrow the next reverse-engineering step; verify each class or function against the image and live process before treating it as a runtime object.
 
 The member offsets, function signatures, and pointer chains come from static x64 analysis. They are candidates tied to the captured build. Check them against runtime data before using them. Function calls still need the correct object type and ABI.
 

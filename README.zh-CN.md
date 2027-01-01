@@ -63,6 +63,9 @@ output/
   function_signatures.json
   member_offsets.json
   pointer_chains.json
+  semantic_index.json
+  world_chain.json
+  call_chains.json
   fullDump.json
   globals.json
   vtables.json
@@ -74,6 +77,12 @@ output/
 只有使用`--full-dump`时才会写出`fullDump.dmp`。实时模式默认写出`Minecraft.Windows.exe.image.bin`，使用`--no-image`可以跳过它。这两个文件都可能很大。
 
 JSON文件包含模块信息、RTTI类、vtable、RIP-relative全局引用、函数入口RVA、成员偏移候选和指针链候选。`sdk.hpp`和`classes.hpp`包含生成的C++辅助代码。
+
+`semantic_index.json`会进一步输出世界和维度、实体和玩家、方块、物品、容器、背包、物理、相机、UI、渲染、输入、网络、脚本、资源、音频和平台代码的语义候选。它综合RTTI名称、非执行段中的ASCII/UTF-16字符串引用、vtable归属和直接/RIP-relative调用边。
+
+`world_chain.json`现在是完整运行时分类视图：世界、实体、玩家、方块、物品、容器、背包、渲染、相机、UI、输入、网络、物理、脚本、资源、音频和平台代码都会进入其中。每条命中包含RVA/VA；如果能关联到已分析函数，还会附带推断出的函数签名和参数。`call_chains.json`保存原始调用边，以及从分类函数开始向下展开的有限深度调用链。
+
+这些语义结果仍然是绑定当前构建版本的静态候选，用来缩小下一步逆向范围。类或函数是否真的是运行时对象，仍需要对照镜像和实时进程核验。
 
 成员偏移、函数签名和指针链来自静态x64分析，结果只对应当前捕获的构建版本。使用前需要拿运行时对象数据核对。调用函数时还要确认对象类型和ABI。
 

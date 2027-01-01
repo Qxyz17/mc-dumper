@@ -32,6 +32,7 @@
 
 #include "analysis.h"
 #include "rtti.h"
+#include "semantic.h"
 
 #pragma comment(lib, "dbghelp.lib")
 #pragma comment(lib, "shell32.lib")
@@ -387,6 +388,9 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     Log("[+] analyzed unique functions: " + U64(functionsByRva.size()) +
         ", class member candidates: " + U64(membersByVtable.size()));
 
+    const SemanticAnalysis semantic = AnalyzeSemantic(image, pe, classes, functionsByRva);
+    Log("[+] semantic hits: " + U64(semantic.hits.size()) + ", call edges: " +
+        U64(semantic.calls.size()) + ", call chains: " + U64(semantic.chains.size()));
     std::string modArr;
     for (size_t i = 0; i < modules.size(); ++i) {
         modArr += ModuleJson(modules[i]);
@@ -394,10 +398,23 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         modArr += "\n";
     }
     const std::string modObj = ModuleObj(moduleName, base, image.size());
+    std::map<std::string, size_t> semanticCounts;
+    for (const SemanticHit& hit : semantic.hits) ++semanticCounts[hit.category];
+    std::string semanticCountJson = "{";
+    size_t semanticCountIndex = 0;
+    for (const auto& item : semanticCounts) {
+        if (semanticCountIndex++) semanticCountJson += ", ";
+        semanticCountJson += JStr(item.first) + ": " + U64(item.second);
+    }
+    semanticCountJson += "}";
     const std::string counts = "{\"typeDescriptors\": " + U64(tds.size()) +
                                ", \"classes\": " + U64(classes.size()) +
                                ", \"functionsAnalyzed\": " + U64(functionsByRva.size()) +
-                               ", \"pointerChains\": " + U64(chains.size()) + "}";
+                               ", \"pointerChains\": " + U64(chains.size()) +
+                               ", \"semanticHits\": " + U64(semantic.hits.size()) +
+                               ", \"callEdges\": " + U64(semantic.calls.size()) +
+                               ", \"callChains\": " + U64(semantic.chains.size()) +
+                               ", \"semanticCategories\": " + semanticCountJson + "}";
 
     std::string arr;
     arr.reserve(classes.size() * 180);
@@ -562,6 +579,116 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         ",\n  \"analysis\": \"static_x64_heuristic\",\n  \"pointerChains\": [\n" + parr +
         "  ]\n}\n";
 
+    auto SemanticHitJson = [&](const SemanticHit& hit) {
+        std::string out = "{\"category\": " + JStr(hit.category) +
+                          ", \"role\": " + JStr(hit.role) +
+                          ", \"label\": " + JStr(hit.label) +
+                          ", \"classRva\": " + U64(hit.classRva) +
+                          ", \"classRvaHex\": " + JStr(Hex(hit.classRva)) +
+                          ", \"functionRva\": " + U64(hit.functionRva) +
+                          ", \"functionRvaHex\": " + JStr(Hex(hit.functionRva)) +
+                          ", \"functionVa\": " + U64(hit.functionRva ? base + hit.functionRva : 0) +
+                          ", \"rva\": " + U64(hit.rva) +
+                          ", \"rvaHex\": " + JStr(Hex(hit.rva)) +
+                          ", \"va\": " + U64(hit.rva ? base + hit.rva : 0) +
+                          ", \"offset\": " + U64(hit.offset) +
+                          ", \"offsetHex\": " + JStr(Hex(hit.offset)) +
+                          ", \"score\": " + U64(static_cast<uint32_t>(hit.score));
+        const auto fit = functionsByRva.find(hit.functionRva);
+        if (fit != functionsByRva.end()) {
+            const FunctionAnalysis& f = fit->second;
+            out += ", \"functionSize\": " + U64(f.size) +
+                   ", \"signature\": " + JStr(f.signature) +
+                   ", \"returnType\": " + JStr(f.returnType) +
+                   ", \"params\": [";
+            for (size_t i = 0; i < f.params.size(); ++i) {
+                if (i) out += ", ";
+                out += JStr(f.params[i]);
+            }
+            out += "]";
+        }
+        const auto cit = std::find_if(classes.begin(), classes.end(), [&](const ClassRec& c) {
+            return c.rva == hit.classRva;
+        });
+        if (cit != classes.end()) {
+            out += ", \"className\": " + JStr(cit->name) +
+                   ", \"classDemangled\": " + JStr(cit->demangled);
+        }
+        out += ", \"evidence\": [";
+        for (size_t i = 0; i < hit.evidence.size(); ++i) {
+            if (i) out += ", ";
+            out += JStr(hit.evidence[i]);
+        }
+        out += "]}";
+        return out;
+    };
+    std::string semanticHitsArr;
+    for (size_t i = 0; i < semantic.hits.size(); ++i) {
+        semanticHitsArr += "    " + SemanticHitJson(semantic.hits[i]);
+        if (i + 1 < semantic.hits.size()) semanticHitsArr += ",";
+        semanticHitsArr += "\n";
+    }
+    std::string callsArr;
+    for (size_t i = 0; i < semantic.calls.size(); ++i) {
+        const CallEdge& edge = semantic.calls[i];
+        callsArr += "    {\"callerRva\": " + U64(edge.callerRva) +
+                    ", \"callsiteRva\": " + U64(edge.callsiteRva) +
+                    ", \"targetRva\": " + U64(edge.targetRva) +
+                    ", \"kind\": " + JStr(edge.kind) + "}";
+        if (i + 1 < semantic.calls.size()) callsArr += ",";
+        callsArr += "\n";
+    }
+    std::string chainsArr;
+    for (size_t i = 0; i < semantic.chains.size(); ++i) {
+        const SemanticChain& chain = semantic.chains[i];
+        chainsArr += "    {\"category\": " + JStr(chain.category) +
+                     ", \"seedRva\": " + U64(chain.seedRva) + ", \"nodes\": [";
+        for (size_t n = 0; n < chain.nodes.size(); ++n) {
+            if (n) chainsArr += ", ";
+            chainsArr += U64(chain.nodes[n]);
+        }
+        chainsArr += "]}";
+        if (i + 1 < semantic.chains.size()) chainsArr += ",";
+        chainsArr += "\n";
+    }
+    const std::string semanticJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"analysis\": \"rtti_string_and_callgraph_heuristic\",\n  \"categoryCounts\": " +
+        semanticCountJson + ",\n  \"hits\": [\n" + semanticHitsArr +
+        "  ],\n  \"calls\": [\n" + callsArr +
+        "  ],\n  \"chains\": [\n" + chainsArr + "  ]\n}\n";
+
+    const std::set<std::string> worldCategories = {
+        "world", "entity", "player", "block", "item", "container", "inventory", "render",
+        "camera", "ui", "input", "network", "physics", "script", "resource", "audio", "platform"};
+    std::string worldHitsArr;
+    for (const SemanticHit& hit : semantic.hits) {
+        if (!worldCategories.count(hit.category)) continue;
+        if (!worldHitsArr.empty()) worldHitsArr += ",\n";
+        worldHitsArr += "    " + SemanticHitJson(hit);
+    }
+    if (!worldHitsArr.empty()) worldHitsArr += "\n";
+    std::string worldChainsArr;
+    for (const SemanticChain& chain : semantic.chains) {
+        if (!worldCategories.count(chain.category)) continue;
+        if (!worldChainsArr.empty()) worldChainsArr += ",\n";
+        worldChainsArr += "    {\"category\": " + JStr(chain.category) +
+                          ", \"seedRva\": " + U64(chain.seedRva) + ", \"nodes\": [";
+        for (size_t n = 0; n < chain.nodes.size(); ++n) {
+            if (n) worldChainsArr += ", ";
+            worldChainsArr += U64(chain.nodes[n]);
+        }
+        worldChainsArr += "]}";
+    }
+    if (!worldChainsArr.empty()) worldChainsArr += "\n";
+    const std::string worldJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"scope\": \"all_runtime_categories\",\n  \"hits\": [\n" +
+        worldHitsArr + "  ],\n  \"chains\": [\n" + worldChainsArr + "  ]\n}\n";
+    const std::string callJson =
+        "{\n  \"module\": " + modObj +
+        ",\n  \"analysis\": \"direct_and_rip_relative_calls\",\n  \"calls\": [\n" + callsArr +
+        "  ],\n  \"chains\": [\n" + chainsArr + "  ]\n}\n";
     std::string outputs = "{";
     bool first = true;
     if (!imagePath.empty()) {
@@ -574,7 +701,7 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         first = false;
     }
     if (!first) outputs += ", ";
-    outputs += "\"classes\": \"classes.json\", \"classesHeader\": \"classes.hpp\", \"sdkHeader\": \"sdk.hpp\", \"globals\": \"globals.json\", \"vtables\": \"vtables.json\", \"functionSignatures\": \"function_signatures.json\", \"memberOffsets\": \"member_offsets.json\", \"pointerChains\": \"pointer_chains.json\"";
+    outputs += "\"classes\": \"classes.json\", \"classesHeader\": \"classes.hpp\", \"sdkHeader\": \"sdk.hpp\", \"globals\": \"globals.json\", \"vtables\": \"vtables.json\", \"functionSignatures\": \"function_signatures.json\", \"memberOffsets\": \"member_offsets.json\", \"pointerChains\": \"pointer_chains.json\", \"semanticIndex\": \"semantic_index.json\", \"worldChain\": \"world_chain.json\", \"callChains\": \"call_chains.json\"";
     outputs += "}";
 
     std::string off;
@@ -670,6 +797,9 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     const std::wstring clsPath = outDir + L"\\classes.json";
     const std::wstring mergedPath = outDir + L"\\fullDump.json";
     const std::wstring hppPath = outDir + L"\\classes.hpp";
+    const std::wstring semanticPath = outDir + L"\\semantic_index.json";
+    const std::wstring worldPath = outDir + L"\\world_chain.json";
+    const std::wstring callPath = outDir + L"\\call_chains.json";
     const std::wstring sdkPath = outDir + L"\\sdk.hpp";
     const std::wstring gPath = outDir + L"\\globals.json";
     const std::wstring vPath = outDir + L"\\vtables.json";
@@ -680,7 +810,9 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
         !WriteFileUtf8(mergedPath, merged) || !WriteFileUtf8(hppPath, classesHpp) ||
         !WriteFileUtf8(sdkPath, sdkHpp) || !WriteFileUtf8(gPath, globalsJson) ||
         !WriteFileUtf8(vPath, vtablesJson) || !WriteFileUtf8(fPath, functionJson) ||
-        !WriteFileUtf8(mPath, memberJson) || !WriteFileUtf8(pPath, pointerJson)) {
+        !WriteFileUtf8(mPath, memberJson) || !WriteFileUtf8(pPath, pointerJson) ||
+        !WriteFileUtf8(semanticPath, semanticJson) || !WriteFileUtf8(worldPath, worldJson) ||
+        !WriteFileUtf8(callPath, callJson)) {
         Log("[-] failed to write output files");
         return 2;
     }
@@ -695,7 +827,8 @@ int AnalyzeAndWrite(const std::wstring& outDir, const std::vector<uint8_t>& imag
     }
     if (!sample.empty()) Log("[ok] sample classes: " + sample);
     Log("[ok] outputs: offsets.json classes.json classes.hpp sdk.hpp globals.json vtables.json "
-        "function_signatures.json member_offsets.json pointer_chains.json");
+        "function_signatures.json member_offsets.json pointer_chains.json semantic_index.json "
+        "world_chain.json call_chains.json");
     return 0;
 }
 

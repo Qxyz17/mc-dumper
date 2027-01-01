@@ -1,5 +1,7 @@
 # mc-dumper
 
+中文文档：[README.zh-CN.md](README.zh-CN.md)
+
 A Windows x64 dumper for `Minecraft.Windows.exe` (Bedrock). It reads RTTI and vtables, finds RIP-relative globals, and scans x64 code for member-access, function, and pointer-chain candidates.
 
 ## Modes
